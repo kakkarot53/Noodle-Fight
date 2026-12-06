@@ -11,10 +11,26 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject[] obstacles;
 
     private PlayerController playerController;
+    private NoodleController noodleController;
+    private LevelManager levelManager;
+
     public GameState CurrentState { get; private set; } = GameState.Lobby;
 
     private void Start()
     {
         playerController = PlayerController.instance;
+        levelManager = LevelManager.instance;
+        noodleController = playerController.Noodle;
+
+        levelManager.isplaying = true;
+        playerController.Calibrate();
+        playerController.SetCanMove(true);
+
+        noodleController.OnPlayerHit += PlayerHit;
+    }
+
+    private void PlayerHit()
+    {
+        Debug.Log("Player Hit !");
     }
 }
