@@ -1,4 +1,3 @@
-using NUnit.Framework.Internal;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -25,12 +24,22 @@ public class LevelPiece : MonoBehaviour
         levelPieceObj.SetActive(true);
     }
 
+    private void HideAll()
+    {
+        if (obstacleObj == null) return;
+        foreach (ObstacleSlot slot in obstacleObj)
+        {
+            if (slot.obsObj != null) slot.obsObj.SetActive(false);
+            if (slot.healObj != null) slot.healObj.SetActiveModel(false);
+        }
+    }
+
     public void ResetLevelPieceChild()
     {
         if (currObstacle == null) return;
 
         currObstacle.obsObj.SetActive(false);
-        currObstacle.healObj.SetActiveModel(false);
+        if (currObstacle.healObj != null) currObstacle.healObj.SetActiveModel(false);
         currObstacle = null;    
     }
 
