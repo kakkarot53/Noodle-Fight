@@ -8,19 +8,20 @@ public class LevelPiece : MonoBehaviour
 {
     public GameObject levelPieceObj;
     public ObstacleSlot[] obstacleObj;
-    [HideInInspector] public Vector3 levelPieceInitPos;
+    private Vector3 levelPieceInitPos;
 
     private ObstacleSlot currObstacle;
     private static readonly List<ObstacleSlot> candidates = new List<ObstacleSlot>();   //reused, no garbage
 
-    public void Initialize()
+    public void Awake()
     {
-        levelPieceInitPos = levelPieceObj.transform.localPosition;   //local, because the pieces are MOVED in local space
+        levelPieceInitPos = transform.localPosition;   //local, because the pieces are MOVED in local space
     }
 
     public void ResetPosition()
     {
-        levelPieceObj.transform.localPosition = levelPieceInitPos;
+        transform.localPosition = levelPieceInitPos;
+        gameObject.SetActive(true);
         levelPieceObj.SetActive(true);
     }
 

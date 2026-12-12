@@ -14,6 +14,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Vector2 sizeThres; //minimum & maximum size this can take
 
     [Header("Movement")]
+    [Tooltip("Roughly only 60% of the value is being used")]
     [SerializeField] private float maxLateralSpeed = 6f;
     [SerializeField] private float lateralSmoothing = 12f;
     [SerializeField] private float levelWidth = 6f;             //player will be clamped into this
@@ -57,6 +58,12 @@ public class PlayerController : MonoBehaviour
 
     public static PlayerController instance;
 
+    [Header("Finale Fall")]
+    [SerializeField] private float fallForwardSpeed = 2f;   //small push toward the waterfall edge
+    private RigidbodyConstraints moveConstraints;
+    private Collider[] allColliders;
+    private bool isFalling;
+
     private void Awake()
     {
         if(instance == null)
@@ -66,6 +73,9 @@ public class PlayerController : MonoBehaviour
         initScale = this.transform.localScale;
         currLane = laneCount / 2;
         rb = this.GetComponent<Rigidbody>();
+        // in Awake(), after rb = GetComponent<Rigidbody>():
+        moveConstraints = rb.constraints;
+        allColliders = GetComponentsInChildren<Collider>();
 
     }
 
@@ -82,6 +92,13 @@ public class PlayerController : MonoBehaviour
     #region Public API
     public void ResetPlayer()
     {
+        isFalling = false;
+        rb.useGravity = false;
+        rb.constraints = moveConstraints;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        foreach (Collider c in allColliders) c.enabled = true;
+
         transform.position = initPos;
         rb.position = initPos;
         NoodleController.instance.ResetState();
@@ -121,7 +138,17 @@ public class PlayerController : MonoBehaviour
         float _size = healthVal * (sizeThres.y - sizeThres.x);
         gameObject.transform.localScale = initScale * (sizeThres.x + _size);
     }
+    public void StartFall()
+    {
+        if (isFalling) return;
+        isFalling = true;
+        SetCanMove(false);
 
+        foreach (Collider c in allColliders) c.enabled = false;   // fall through the water, no more hits
+        rb.constraints = RigidbodyConstraints.FreezeRotation;     // Y and Z are free now
+        rb.useGravity = true;
+        rb.linearVelocity = Vector3.forward * fallForwardSpeed;
+    }
     #endregion
     private void Update()
     {
@@ -138,8 +165,8 @@ public class PlayerController : MonoBehaviour
         int dir = Mathf.Abs(SteerInput) > 0.01f ? (int)Mathf.Sign(SteerInput) : 0;
         if (dir != tiltDir) SetTilt(dir);
 
-            dbgTxt.text = $"LCont: {currLane}" +
-                $"\nInp: {SteerInput}";
+            //dbgTxt.text = $"LCont: {currLane}" +
+            //    $"\nInp: {SteerInput}";
     }
     //physics movement = rigidbody as always
     private void FixedUpdate()

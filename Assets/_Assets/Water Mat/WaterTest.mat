@@ -38,10 +38,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _FoamAmount: 1
-    - _FoamCutoff: 0.95
-    - _FoamScale: 100
-    - _FoamSpeed: 1.2
+    - _FoamAmount: 0.7
+    - _FoamCutoff: 1
+    - _FoamScale: 12
+    - _FoamSpeed: 1.1
     - _QueueControl: 0
     - _QueueOffset: 0
     - _RefractScale: 1
@@ -50,9 +50,9 @@ Material:
     - _XRMotionVectorsPass: 1
     - _waterDepth: 3.5
     m_Colors:
-    - _DeepColor: {r: 0, g: 0.38867912, b: 0.101960786, a: 0.5019608}
+    - _DeepColor: {r: 0, g: 0.38867906, b: 0.101960726, a: 0.5019608}
     - _FoamColor: {r: 1, g: 1, b: 1, a: 0.8627451}
-    - _ShallowColor: {r: 0, g: 0.6878372, b: 0.7886792, a: 0.36862746}
+    - _ShallowColor: {r: 0, g: 0.6878372, b: 0.7886792, a: 0.7490196}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &3829965449807983831

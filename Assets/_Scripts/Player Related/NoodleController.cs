@@ -52,7 +52,7 @@ public class NoodleController : MonoBehaviour
             instance = this;
 
         obstacleLayer = LayerMask.NameToLayer("Obstacle");
-        wallLayer = LayerMask.NameToLayer("Wall");
+        wallLayer = LayerMask.NameToLayer("Walls");
         healLayer = LayerMask.NameToLayer("Heal");
 
         //if (noodleBall != null)
@@ -127,10 +127,11 @@ public class NoodleController : MonoBehaviour
     // Called by NoodleHitbox so the big collider can't trigger it by accident.
     public void HandleObstacleTrigger(Collider other)
     {
-        if (other.gameObject.layer == obstacleLayer || isInvincible)
+        if (other.gameObject.layer == obstacleLayer && !isInvincible)
         {
             ResetTilt();
             OnPlayerHit?.Invoke();
+            Debug.Log(other.gameObject.name);
             StartCoroutine(InvincibilityRoutine());
         }
         if (other.gameObject.layer == healLayer)
