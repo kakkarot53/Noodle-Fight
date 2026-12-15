@@ -16,7 +16,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float timeLimit = 60f;             //time before ends
     [SerializeField] private int countdownFrom = 3;             //3 .. 2 .. 1 before play starts
     [SerializeField] private float goShowTime = 0.6f;           //how long "GO!" stays on screen
-    [Tooltip("The waterfall piece rides the belt like any other piece, so it needs a few seconds to arrive. " +
+    [Tooltip("The final/waterfall piece is treated like other pieces, so it needs to be queued" +
              "On = it is queued early enough to arrive about when the timer ends. Off = queued at Game Over (wait for it)")]
     [SerializeField] private bool queueFinaleEarly = true;
     [SerializeField] private float resultDelay = 1.5f;
@@ -28,7 +28,7 @@ public class GameManager : MonoBehaviour
 
     [Header("Score")]
     [SerializeField] private int basePoints = 200;
-    [SerializeField] private int hitPenalty = 50;
+    [SerializeField] private int hitPenalty = 20;
     [SerializeField] private int healBonus = 50;
     private int hits;
     private int heals;
@@ -98,13 +98,15 @@ public class GameManager : MonoBehaviour
         noodleController.OnPlayerHeal -= PlayerHeal;
         noodleController.OnSpeedUp -= SpeedUp;
 
+        levelManager.OnFinaleReached -= FinaleReached;
+
         restartButton.onClick.RemoveListener(Restart);
     }
 
     private void Update()
     {
         switch (CurrentState)
-        {
+        {   
             case GameState.Lobby:
                 CheckCalibrationBox();
                 break;
@@ -114,9 +116,9 @@ public class GameManager : MonoBehaviour
             case GameState.Playing:
                 UpdateTime();
                 break;
-            case GameState.GameOver:
-                CheckRestartInput();
-                break;
+            //case GameState.GameOver:
+            //    CheckRestartInput();
+            //    break;
         }
 
         UpdateUI();
@@ -169,7 +171,7 @@ public class GameManager : MonoBehaviour
         if (CurrentState != GameState.Playing) return;
 
         Debug.Log("Player Healing ~");
-        healBonus++;
+        heals++;
         currHealth = Mathf.Clamp(currHealth + 1, 0, maxHealth);
         playerController.ChangeSize(currHealth / (float)maxHealth);
     }
@@ -277,8 +279,6 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        if (resultPanel != null) resultPanel.gameObject.SetActive(false);
-
         if (calibrationProgress != null)
         {
             calibrationProgress.gameObject.SetActive(inLobby);
@@ -288,11 +288,11 @@ public class GameManager : MonoBehaviour
         if (countdownText != null)
         {
             bool counting = CurrentState == GameState.Countdown;
-            bool showGo = CurrentState == GameState.Playing && goTimer > 0f;
+            bool playing = CurrentState == GameState.Playing;
 
-            countdownText.gameObject.SetActive(counting || showGo);
+            countdownText.gameObject.SetActive(counting || playing);
             if (counting) countdownText.text = Mathf.CeilToInt(countdownTimer).ToString();
-            else if (showGo) countdownText.text = "GO!";
+            else if (playing) countdownText.text = goTimer > 0f ? "GO!" : Mathf.CeilToInt(currTime).ToString();   //then the remaining time
         }
     }
 

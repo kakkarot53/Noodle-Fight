@@ -97,7 +97,9 @@ public class PlayerController : MonoBehaviour
         rb.constraints = moveConstraints;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
-        foreach (Collider c in allColliders) c.enabled = true;
+
+        EnableAllColl(true);
+        CancelInvoke(nameof(EnableCollidersAgain));
 
         transform.position = initPos;
         rb.position = initPos;
@@ -144,10 +146,18 @@ public class PlayerController : MonoBehaviour
         isFalling = true;
         SetCanMove(false);
 
-        foreach (Collider c in allColliders) c.enabled = false;   // fall through the water, no more hits
+        EnableAllColl(false);
         rb.constraints = RigidbodyConstraints.FreezeRotation;     // Y and Z are free now
         rb.useGravity = true;
         rb.linearVelocity = Vector3.forward * fallForwardSpeed;
+
+        Invoke(nameof(EnableCollidersAgain), .5f);
+    }
+
+    private void EnableCollidersAgain() => EnableAllColl(true);
+    private void EnableAllColl(bool _b)
+    {
+        foreach (Collider c in allColliders) c.enabled = _b;   // fall through the water, no more hits
     }
     #endregion
     private void Update()

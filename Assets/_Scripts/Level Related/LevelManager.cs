@@ -34,7 +34,7 @@ public class LevelManager : MonoBehaviour
     [SerializeField] private float healItemChance = 0.1f;
 
     public bool isplaying = false;
-    public event Action<float> OnDistanceMilestone;
+    public event Action<float> OnDistanceMilestone;         //I dont think this is needed
     public event Action OnFinaleReached;
     public bool FinaleActive { get; private set; }
     private bool finalPlaced;                               //final piece has taken its slot on the belt
@@ -67,11 +67,13 @@ public class LevelManager : MonoBehaviour
     {
         if (instance == null)
         instance = this;
+
+        finaleInitPos = finalPiece.transform.localPosition;
+        finalPiece.SetActive(false);
     }
 
     private void Start()
     {
-        finaleInitPos = finalPiece.transform.position;
         //RandomizeAll();
     }
 
@@ -103,7 +105,7 @@ public class LevelManager : MonoBehaviour
 
         foreach (LevelPiece piece in levelPiece)
             piece.ResetPosition();      //also re-enables pieces that were hidden during the finale
-        finalPiece.transform.position = finaleInitPos;
+        finalPiece.transform.localPosition = finaleInitPos;
         ResetAll();
         //RandomizeAll();
     }

@@ -148,10 +148,10 @@ public class NoodleController : MonoBehaviour
     #region LeanTween Anim
     private void Idle()
     {
-        Vector3 startPos = noodleBall.transform.position;
+        Vector3 startPos = noodleBall.transform.localPosition;
 
         // Floating up and down forever
-        LeanTween.moveY(noodleBall, startPos.y + buoyancyVector, buoyancyDuration)
+        LeanTween.moveLocalY(noodleBall, startPos.y + buoyancyVector, buoyancyDuration)
             .setEaseInOutSine()
             .setLoopPingPong(); // loops infinitely up & down
     }
