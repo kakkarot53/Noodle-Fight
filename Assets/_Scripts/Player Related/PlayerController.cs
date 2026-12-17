@@ -15,9 +15,12 @@ public class PlayerController : MonoBehaviour
 
     [Header("Movement")]
     [Tooltip("Roughly only 60% of the value is being used")]
-    [SerializeField] private float maxLateralSpeed = 6f;
+    [SerializeField] private float baseLateralSpeed = 5f;    // speed as soon as there is any input
+    [SerializeField] private float maxLateralSpeed = 30f;    // speed at full input
     [SerializeField] private float lateralSmoothing = 12f;
     [SerializeField] private float levelWidth = 6f;             //player will be clamped into this
+    [SerializeField] private Vector3 fallDirection = Vector3.forward;   // world direction of the push toward the waterfall edge
+
     private float halfWidth => levelWidth * 0.5f;
 
     [Header("Steering Input Range")]                        //this is the min amount of values before assumed as 1
@@ -91,7 +94,7 @@ public class PlayerController : MonoBehaviour
     private void AutoStart()
     {
         Calibrate();
-        SetCanMove(true);
+        SetCanMove(true, false);
     }
 
     #region Public API
@@ -129,7 +132,7 @@ public class PlayerController : MonoBehaviour
 
         currLane = 0;
     }
-    public void SetCanMove(bool _b)
+    public void SetCanMove(bool _b, bool goMid)
     {
         canMove = _b;
         if (!_b)
@@ -137,6 +140,7 @@ public class PlayerController : MonoBehaviour
             velocity = 0f;
             SteerInput = 0f;
             SetTilt(0);
+            if (goMid) GoToMiddle();
         }
     }
 
@@ -146,18 +150,37 @@ public class PlayerController : MonoBehaviour
         float _size = healthVal * (sizeThres.y - sizeThres.x);
         gameObject.transform.localScale = initScale * (sizeThres.x + _size);
     }
+    private void GoToMiddle()
+    {
+        velocity = 0f;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+
+        LeanTween.cancel(gameObject);
+        LeanTween.moveX(gameObject, initPos.x, 0.25f)
+            .setEaseOutQuad()
+            .setOnUpdate((float x) =>
+            {
+                Vector3 p = rb.position;
+                p.x = x;
+                rb.position = p;
+            });
+    }
+
     public void StartFall()
     {
         if (isFalling) return;
         isFalling = true;
-        SetCanMove(false);
+        SetCanMove(false, false);
+        velocity = 0f;
 
         EnableAllColl(false);
-        rb.constraints = RigidbodyConstraints.FreezeRotation;     // Y and Z are free now
+        rb.constraints = RigidbodyConstraints.FreezeRotation;     // X, Y and Z are free now
         rb.useGravity = true;
+        rb.angularVelocity = Vector3.zero;
+        rb.linearVelocity = fallDirection.normalized * fallForwardSpeed;   // only the push, nothing sideways
 
-        rb.linearVelocity = Vector3.forward * fallForwardSpeed;
-
+        //Debug.DrawRay(transform.position, fallDirection.normalized * 3f, Color.red, 3f);   // shows the push direction in the Scene view
         Invoke(nameof(EnableCollidersAgain), .5f);
     }
 
@@ -191,7 +214,7 @@ public class PlayerController : MonoBehaviour
         if (dbgTxt == null) return;
 
         dbgTxt.text = $"canMove: {canMove}  L: {leftCont != null}  R: {rightCont != null}" +
-            $"\nInp: {SteerInput:F2}  vx: {rb.linearVelocity.x:F2}" +
+            $"\nInp: {SteerInput:F2}  vx: {velocity:F2}" +
             $"\nGate: {GateIndex}  Pull: {lContNorm.y:F2}" +
             $"\nkinematic: {rb.isKinematic}  asleep: {rb.IsSleeping()}  wall: {(noodle != null && noodle.IsTouchingWall)}";
     }

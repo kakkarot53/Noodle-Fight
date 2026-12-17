@@ -43,22 +43,22 @@ public class HealObj : MonoBehaviour
             .setLoopPingPong(); // loops infinitely up & down
     }
 
-    public bool IsOverlappingWall()
-    {
-        if (col == null) col = GetComponent<BoxCollider>();
-        if (col == null) return false;
+    //public bool IsOverlappingWall()
+    //{
+    //    if (col == null) col = GetComponent<BoxCollider>();
+    //    if (col == null) return false;
 
-        Vector3 worldCenter = transform.TransformPoint(col.center);
-        Vector3 worldHalfExtents = Vector3.Scale(col.size * 0.5f, transform.lossyScale);
+    //    Vector3 worldCenter = transform.TransformPoint(col.center);
+    //    Vector3 worldHalfExtents = Vector3.Scale(col.size * 0.5f, transform.lossyScale);
 
-        Collider[] hits = Physics.OverlapBox(
-            worldCenter,
-            worldHalfExtents,
-            transform.rotation,
-            wallLayerMask,
-            QueryTriggerInteraction.Collide
-        );
+    //    Collider[] hits = Physics.OverlapBox(
+    //        worldCenter,
+    //        worldHalfExtents,
+    //        transform.rotation,
+    //        wallLayerMask,
+    //        QueryTriggerInteraction.Collide
+    //    );
 
-        return hits.Length > 0;
-    }
+    //    return hits.Length > 0;
+    //}
 }

@@ -12,7 +12,7 @@ public class LevelPiece : MonoBehaviour
     public GameObject healGameObj;
     private Vector3 levelPieceInitPos;
     public bool HasGates { get; private set; }
-
+    private int randIndex = 0;
     public void Awake()
     {
         levelPieceInitPos = transform.localPosition;   //local, because the pieces are MOVED in local space
@@ -37,6 +37,7 @@ public class LevelPiece : MonoBehaviour
 
         if (enable) CloseAllGates();        //a (re)gated piece always starts with every door shut
         HighlightGateByIndex(-1);           //nothing selected until the player is controlling this piece
+        randIndex = Random.Range(-1, 2);
     }
 
     public void EnableHeal(bool enable)
@@ -50,7 +51,7 @@ public class LevelPiece : MonoBehaviour
 
         foreach (HealObj heal in healItems)
         {
-            if (heal.IsAvailable && heal.IsOverlappingWall())
+            if (heal.IsAvailable)
             {
                 heal.SetActiveModel(false);
             }
@@ -59,6 +60,7 @@ public class LevelPiece : MonoBehaviour
 
     public void HighlightGateByIndex(int _i)
     {
+        //int target = CheckIndex(_i);
         for (int i = 0; i < gates.Length; i++)
         {
             gates[i].EnableHightlight(i == _i);
@@ -68,11 +70,18 @@ public class LevelPiece : MonoBehaviour
     /// Highlights the selected gate and opens / closes it. Every other gate stays shut (one open gate at a time).
     public void SetGateStates(int _selected, bool _open)
     {
+        //_selected = CheckIndex(_selected);
         for (int i = 0; i < gates.Length; i++)
         {
             gates[i].EnableHightlight(i == _selected);
             gates[i].SetOpen(i == _selected && _open);
         }
+    }
+
+    private int CheckIndex(int index)
+    {
+        int count = gates.Length; // 3
+        return ((index + randIndex) % count + count) % count;
     }
 
     public void CloseAllGates()

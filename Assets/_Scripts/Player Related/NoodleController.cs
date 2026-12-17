@@ -101,7 +101,8 @@ public class NoodleController : MonoBehaviour
 
     #region Collision
     // BIG solid collider (on this object) -> walls
-    private void OnCollisionEnter(Collision collision)
+
+    private void OnTriggerEnter(Collider collision)
     {
         if (collision.gameObject.layer != wallLayer) return;
 
@@ -112,7 +113,7 @@ public class NoodleController : MonoBehaviour
         }
     }
 
-    private void OnCollisionExit(Collision collision)
+    private void OnTriggerExit(Collider collision)
     {
         if (collision.gameObject.layer != wallLayer) return;
 
@@ -163,7 +164,7 @@ public class NoodleController : MonoBehaviour
         float time = _dir == 0 ? swayRecovery : swayTime;
         LeanTweenType ease = _dir == 0 ? LeanTweenType.easeInOutSine : LeanTweenType.easeOutQuad;
 
-        tiltTweenId = LeanTween.rotateZ(gameObject, _dir * swayAngle, time)
+        tiltTweenId = LeanTween.rotateZ(noodleBall, _dir * swayAngle, time)
             .setEase(ease)
             .id;
     }

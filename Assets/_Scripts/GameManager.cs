@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -39,14 +40,19 @@ public class GameManager : MonoBehaviour
     [SerializeField] private int maxHealth;
     private int currHealth;
 
-    [Header("Calibratiion Setting")]
-    [SerializeField] private GameObject boundbox;              // optional visual of the box, shown in Lobby only
-    [SerializeField] private BoxCollider calibrationBox;       // Reference to the Box Collider defining the calibration zone
-    [SerializeField] private float requiredHoldTime = 3.0f;    // 3 seconds dwell
-    [SerializeField] private bool skipCalibration;
+    //[Header("Calibratiion Setting")]
+    //[SerializeField] private GameObject boundbox;              // optional visual of the box, shown in Lobby only
+    //[SerializeField] private BoxCollider calibrationBox;       // Reference to the Box Collider defining the calibration zone
+    //[SerializeField] private float requiredHoldTime = 3.0f;    // 3 seconds dwell
+    //[SerializeField] private bool skipCalibration;
+    [Header("Meta XR Haptics (Left Controller)")]
+    [SerializeField] private float hapticFrequency = 0.5f;
+    [SerializeField] private float hapticAmplitude = 0.8f;
+    [SerializeField] private float hapticDuration = 0.25f;
+    private Coroutine hapticRoutine;
 
-    private float currCalTime;
-    private bool isCalibrated;
+    //private float currCalTime;
+    //private bool isCalibrated;
 
     [Header("UI Items")]
     [SerializeField] TMP_Text calBoxText;
@@ -55,11 +61,14 @@ public class GameManager : MonoBehaviour
     [SerializeField] private TMP_Text scoreText;               //inside the panel
     [SerializeField] private Button restartButton;             //inside the panel      
 
+    [Header("Audio")]
+    [SerializeField] private AudioManager audioManager;
+    private int lastCountdownSec = -1;
+
     private PlayerController playerController;
     private NoodleController noodleController;
     private LevelManager levelManager;
     ControlMap controlMap;
-
     public GameState CurrentState { get; private set; } = GameState.Lobby;
     private void Awake()
     {
@@ -75,7 +84,7 @@ public class GameManager : MonoBehaviour
 
         levelManager.isplaying = true;
         playerController.Calibrate();
-        playerController.SetCanMove(true);
+        playerController.SetCanMove(true, false);
 
         noodleController.OnPlayerHit += PlayerHit;
         noodleController.OnPlayerHeal += PlayerHeal;
@@ -87,13 +96,14 @@ public class GameManager : MonoBehaviour
         GameStateUpdate(GameState.Lobby);
 
         controlMap.Prototype.A.started += ctx => {
-            if (!BothControllersInBox())
-                return;
+            //if (!BothControllersInBox())
+            //    return;
             GameStateUpdate(GameState.Countdown);
         };
         controlMap.Prototype.B.started += ctx => { 
             CheckRestartInput();
         };
+
     }
     private void OnDestroy()
     {
@@ -112,7 +122,7 @@ public class GameManager : MonoBehaviour
         switch (CurrentState)
         {   
             case GameState.Lobby:
-                CheckCalibrationBox();
+                //CheckCalibrationBox();
                 break;
             case GameState.Countdown:
                 UpdateCountdown();
@@ -164,6 +174,9 @@ public class GameManager : MonoBehaviour
         currHealth = Mathf.Clamp(currHealth - 1, 0, maxHealth);
         playerController.ChangeSize(currHealth / (float)maxHealth);
         hits++;
+        audioManager.playSFX(audioManager.hitSFX);
+        if (hapticRoutine != null) StopCoroutine(hapticRoutine);
+        hapticRoutine = StartCoroutine(TriggerLeftHapticsRoutine());
     }
 
     private void PlayerHeal()
@@ -174,6 +187,8 @@ public class GameManager : MonoBehaviour
         heals++;
         currHealth = Mathf.Clamp(currHealth + 1, 0, maxHealth);
         playerController.ChangeSize(currHealth / (float)maxHealth);
+        audioManager.playSFX(audioManager.healSFX);
+
     }
 
     private void SpeedUp()
@@ -200,7 +215,7 @@ public class GameManager : MonoBehaviour
         {
             case GameState.Lobby:
                 CancelInvoke();                         //e.g. a pending ShowResult
-                playerController.SetCanMove(false);
+                playerController.SetCanMove(false, false);
                 playerController.ResetPlayer();         //also undoes the waterfall fall
                 playerController.ChangeSize(1f);        //full health
 
@@ -211,32 +226,35 @@ public class GameManager : MonoBehaviour
 
                 currHealth = maxHealth;
                 currTime = timeLimit;
-                currCalTime = 0f;
+                //currCalTime = 0f;
                 hits = 0;
                 heals = 0;
                 finaleQueued = false;
                 finaleArrived = false;
                 resultShown = false;
                 if (resultPanel != null) resultPanel.SetActive(false);
-                if (boundbox != null) boundbox.SetActive(true);
+                //if (boundbox != null) boundbox.SetActive(true);
+                lastCountdownSec = -1; // reset so "3" always plays
                 break;
 
             case GameState.Countdown:
-                if (boundbox != null) boundbox.SetActive(false);
+                //if (boundbox != null) boundbox.SetActive(false);
 
                 playerController.Calibrate();           //hands are still in the box = their centre pose
                 countdownTimer = countdownFrom;
                 break;
 
             case GameState.Playing:
+                audioManager.playSFX(audioManager.startSFX); // plays exactly once on "GO!"
+
                 goTimer = goShowTime;
-                playerController.SetCanMove(true);
+                playerController.SetCanMove(true, false);
                 levelManager.isplaying = true;
                 if (noodleController != null) noodleController.SpeedUpMechanic(true);
                 break;
 
             case GameState.GameOver:
-                playerController.SetCanMove(false);
+                playerController.SetCanMove(false, true);
                 if (noodleController != null) noodleController.SpeedUpMechanic(false);
 
                 levelManager.QueueFinale();                     //no-op if it was already queued early
@@ -285,14 +303,29 @@ public class GameManager : MonoBehaviour
             bool playing = CurrentState == GameState.Playing;
 
             countdownText.gameObject.SetActive(counting || playing);
-            if (counting) countdownText.text = Mathf.CeilToInt(countdownTimer).ToString();
-            else if (playing) countdownText.text = goTimer > 0f ? "GO!" : Mathf.CeilToInt(currTime).ToString();   //then the remaining time
+
+            if (counting)
+            {
+                int sec = Mathf.CeilToInt(countdownTimer);
+                countdownText.text = sec.ToString();
+
+                if (sec != lastCountdownSec && sec > 0)
+                {
+                    lastCountdownSec = sec;
+                    audioManager.playSFX(audioManager.cdSFX);
+                }
+            }
+            else if (playing)
+            {
+                countdownText.text = goTimer > 0f ? "GO!" : Mathf.CeilToInt(currTime).ToString();
+            }
         }
     }
 
     private void ShowResult()
     {
         resultShown = true;
+        audioManager.playSFX(audioManager.finishSFX);
 
         if (scoreText != null)
         {
@@ -302,24 +335,12 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
-    #region calibration
-    private void CheckCalibrationBox()
+    #region Haptics
+    private IEnumerator TriggerLeftHapticsRoutine()
     {
-        if (isCalibrated)
-            return;
-
-        calBoxText.text = BothControllersInBox() ? "Press A to start" : "Place your ball here";
-    }
-
-    private bool BothControllersInBox()
-    {
-        if (calibrationBox == null || lCont == null || rCont == null)
-            return false;
-
-        // both controller positions inside the box collider's world bounds
-        bool _l = calibrationBox.bounds.Contains(lCont.position);
-        bool _r = calibrationBox.bounds.Contains(rCont.position);
-        return _l && _r;
+        OVRInput.SetControllerVibration(hapticFrequency, hapticAmplitude, OVRInput.Controller.LTouch);
+        yield return new WaitForSeconds(hapticDuration);
+        OVRInput.SetControllerVibration(0, 0, OVRInput.Controller.LTouch);
     }
     #endregion
 }
