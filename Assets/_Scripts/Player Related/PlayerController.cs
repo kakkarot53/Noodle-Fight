@@ -1,7 +1,6 @@
 using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.ProBuilder.MeshOperations;
 
 public class PlayerController : MonoBehaviour
 {
@@ -30,7 +29,6 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private int laneCount = 3;             //only used for spawning, the player never snaps to these
     [SerializeField] private float laneReach = 0.25f;       //meters the left hand must travel from centre to reach the outermost lane
     [SerializeField] private bool invertLaneAxis = false;   //flip if left/right lanes feel swapped
-    private float _tmpMilestone;                            //used for just saving the step value so the lanes can loop back easier
 
     [Header("References")]
     [SerializeField] private GameObject playerObj;
@@ -64,6 +62,7 @@ public class PlayerController : MonoBehaviour
 
     [Header("Finale Fall")]
     [SerializeField] private float fallForwardSpeed = 2f;   //small push toward the waterfall edge
+    private RigidbodyConstraints moveConstraints;
     private Collider[] allColliders;
     private bool isFalling;
 
@@ -75,10 +74,10 @@ public class PlayerController : MonoBehaviour
         initPos = this.transform.position;
         initScale = this.transform.localScale;
         currLane = 0;
-        _tmpMilestone = 0;
         rb = this.GetComponent<Rigidbody>();
 
         // the ball only ever slides along X: make sure nothing in the Inspector stops that
+        moveConstraints = rb.constraints;
         rb.useGravity = false;
         rb.linearDamping = 0f;
         allColliders = GetComponentsInChildren<Collider>();
@@ -100,6 +99,8 @@ public class PlayerController : MonoBehaviour
     {
         isFalling = false;
         rb.useGravity = false;
+        rb.constraints = moveConstraints;
+
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
@@ -111,7 +112,6 @@ public class PlayerController : MonoBehaviour
         NoodleController.instance.ResetState();
         velocity = 0f;
         SteerInput = 0f;
-        _tmpMilestone = 0;
         SetTilt(0);
     }
     public void Calibrate()
@@ -199,7 +199,6 @@ public class PlayerController : MonoBehaviour
     private void FixedUpdate()
     {
         if (!canMove) return;
-        if (rb.IsSleeping()) rb.WakeUp();       //a resting body can fall asleep next to a wall
         Move(SteerInput);
     }
 
@@ -223,7 +222,6 @@ public class PlayerController : MonoBehaviour
         // Center around 0 (e.g., 0, 1, 2 -> -1, 0, 1)
         currLane = index - (laneCount / 2);
     }
-
 
     private float ReadSteer()
     {

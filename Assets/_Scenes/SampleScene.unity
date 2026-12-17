@@ -1057,7 +1057,7 @@ GameObject:
   - component: {fileID: 55398188}
   - component: {fileID: 55398187}
   - component: {fileID: 55398186}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1572,7 +1572,7 @@ GameObject:
   - component: {fileID: 72873078}
   - component: {fileID: 72873077}
   - component: {fileID: 72873076}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2398,7 +2398,7 @@ GameObject:
   - component: {fileID: 113831583}
   - component: {fileID: 113831582}
   - component: {fileID: 113831581}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5844,8 +5844,8 @@ MonoBehaviour:
   sizeThres: {x: 0.75, y: 1.2}
   maxLateralSpeed: 42
   lateralSmoothing: 12
-  levelWidth: 6
-  posReach: 0.5
+  levelWidth: 8
+  posReach: 0.25
   maxRollAngle: 45
   invertRoll: 0
   laneCount: 3
@@ -15699,7 +15699,7 @@ GameObject:
   - component: {fileID: 695901788}
   - component: {fileID: 695901787}
   - component: {fileID: 695901786}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17185,7 +17185,7 @@ GameObject:
   - component: {fileID: 741360432}
   - component: {fileID: 741360431}
   - component: {fileID: 741360430}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18644,7 +18644,7 @@ GameObject:
   - component: {fileID: 813330229}
   - component: {fileID: 813330228}
   - component: {fileID: 813330227}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19591,7 +19591,7 @@ GameObject:
   - component: {fileID: 823385798}
   - component: {fileID: 823385797}
   - component: {fileID: 823385796}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -20811,7 +20811,7 @@ GameObject:
   - component: {fileID: 863698260}
   - component: {fileID: 863698259}
   - component: {fileID: 863698258}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26040,7 +26040,7 @@ GameObject:
   - component: {fileID: 1159869724}
   - component: {fileID: 1159869723}
   - component: {fileID: 1159869722}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -30981,7 +30981,7 @@ GameObject:
   - component: {fileID: 1417109143}
   - component: {fileID: 1417109142}
   - component: {fileID: 1417109141}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -43763,7 +43763,7 @@ GameObject:
   - component: {fileID: 1931402449}
   - component: {fileID: 1931402448}
   - component: {fileID: 1931402447}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -44909,7 +44909,7 @@ GameObject:
   - component: {fileID: 1987814254}
   - component: {fileID: 1987814253}
   - component: {fileID: 1987814252}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SlideWalls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
