@@ -5842,7 +5842,7 @@ MonoBehaviour:
   rotThres: {x: 2.5, y: 15}
   posThres: {x: 0.1, y: 15}
   sizeThres: {x: 0.75, y: 1.2}
-  maxLateralSpeed: 20
+  maxLateralSpeed: 42
   lateralSmoothing: 12
   levelWidth: 6
   posReach: 0.5

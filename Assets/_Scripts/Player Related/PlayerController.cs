@@ -64,7 +64,6 @@ public class PlayerController : MonoBehaviour
 
     [Header("Finale Fall")]
     [SerializeField] private float fallForwardSpeed = 2f;   //small push toward the waterfall edge
-    private RigidbodyConstraints moveConstraints;
     private Collider[] allColliders;
     private bool isFalling;
 
@@ -82,11 +81,6 @@ public class PlayerController : MonoBehaviour
         // the ball only ever slides along X: make sure nothing in the Inspector stops that
         rb.useGravity = false;
         rb.linearDamping = 0f;
-        rb.constraints = (rb.constraints & ~RigidbodyConstraints.FreezePositionX)      //X must be free
-                         | RigidbodyConstraints.FreezePositionY
-                         | RigidbodyConstraints.FreezePositionZ
-                         | RigidbodyConstraints.FreezeRotation;
-        moveConstraints = rb.constraints;
         allColliders = GetComponentsInChildren<Collider>();
 
     }
@@ -106,7 +100,6 @@ public class PlayerController : MonoBehaviour
     {
         isFalling = false;
         rb.useGravity = false;
-        rb.constraints = moveConstraints;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
@@ -207,7 +200,7 @@ public class PlayerController : MonoBehaviour
     {
         if (!canMove) return;
         if (rb.IsSleeping()) rb.WakeUp();       //a resting body can fall asleep next to a wall
-        Move(rb, SteerInput);
+        Move(SteerInput);
     }
 
     #region private Func
@@ -249,39 +242,14 @@ public class PlayerController : MonoBehaviour
         return Mathf.Abs(posSteer) >= Mathf.Abs(rotSteer) ? posSteer : rotSteer;
     }
 
-    private void Move(Rigidbody _t, float _steer)
+    private void Move(float _steer)
     {
         float target = _steer * maxLateralSpeed;
-        float minX = initPos.x - halfWidth;
-        float maxX = initPos.x + halfWidth;
-        Vector3 p = _t.position;
+        velocity = Mathf.Lerp(velocity, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
 
-        // a KINEMATIC body ignores velocity completely, so it has to be stepped by position instead
-        if (_t.isKinematic)
-        {
-            velocity = Mathf.Lerp(velocity, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
-            p.x = Mathf.Clamp(p.x + velocity * Time.fixedDeltaTime, minX, maxX);
-            _t.MovePosition(p);
-            return;
-        }
-
-        // smooth from the speed the body REALLY has: pushing into a wall can't wind up a hidden speed
-        velocity = Mathf.Lerp(_t.linearVelocity.x, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
-
-        // at the end of the track: no more push outwards
-        if ((p.x <= minX && velocity < 0f) || (p.x >= maxX && velocity > 0f)) velocity = 0f;
-
-        // let PHYSICS move the ball so a wall blocks it
-        _t.linearVelocity = new Vector3(velocity, 0f, 0f);
-
-        // keep it on its rail: a wall hit can nudge it in Y / Z, or past the ends
-        if (Mathf.Abs(p.y - initPos.y) > 0.001f || Mathf.Abs(p.z - initPos.z) > 0.001f || p.x < minX || p.x > maxX)
-        {
-            p.x = Mathf.Clamp(p.x, minX, maxX);
-            p.y = initPos.y;
-            p.z = initPos.z;
-            _t.position = p;
-        }
+        Vector3 p = rb.position;
+        p.x = Mathf.Clamp(p.x + velocity * Time.fixedDeltaTime, initPos.x - halfWidth, initPos.x + halfWidth);
+        rb.MovePosition(p);
     }
 
     private float ApplyThresholds(float _value, Vector2 _thres)
