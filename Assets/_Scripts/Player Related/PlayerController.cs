@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.ProBuilder.MeshOperations;
 
 public class PlayerController : MonoBehaviour
 {
@@ -29,6 +30,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private int laneCount = 3;             //only used for spawning, the player never snaps to these
     [SerializeField] private float laneReach = 0.25f;       //meters the left hand must travel from centre to reach the outermost lane
     [SerializeField] private bool invertLaneAxis = false;   //flip if left/right lanes feel swapped
+    private float _tmpMilestone;                            //used for just saving the step value so the lanes can loop back easier
 
     [Header("References")]
     [SerializeField] private GameObject playerObj;
@@ -42,9 +44,11 @@ public class PlayerController : MonoBehaviour
     private Rigidbody rb;
     public NoodleController Noodle => noodle;
     public int LaneCount => laneCount;
-    public int currLane { private set; get; }  //spawn randomized obstacle on this lane
+    public int currLane { private set; get; }  //selected gate, 0 = centre (3 gates: -1, 0, 1)
+    public int GateIndex => currLane + laneCount / 2;   //0 .. laneCount-1, index into LevelPiece.gates
+    public Vector2 lContNorm { private set; get; }  //read lCont value
     public float SteerInput { get; private set; } // just for debugging
-    
+
     private Vector3 initPos;
     private Vector3 initScale;
     private Vector3 rContInitPos;
@@ -66,14 +70,22 @@ public class PlayerController : MonoBehaviour
 
     private void Awake()
     {
-        if(instance == null)
+        if (instance == null)
             instance = this;
 
         initPos = this.transform.position;
         initScale = this.transform.localScale;
-        currLane = laneCount / 2;
+        currLane = 0;
+        _tmpMilestone = 0;
         rb = this.GetComponent<Rigidbody>();
-        // in Awake(), after rb = GetComponent<Rigidbody>():
+
+        // the ball only ever slides along X: make sure nothing in the Inspector stops that
+        rb.useGravity = false;
+        rb.linearDamping = 0f;
+        rb.constraints = (rb.constraints & ~RigidbodyConstraints.FreezePositionX)      //X must be free
+                         | RigidbodyConstraints.FreezePositionY
+                         | RigidbodyConstraints.FreezePositionZ
+                         | RigidbodyConstraints.FreezeRotation;
         moveConstraints = rb.constraints;
         allColliders = GetComponentsInChildren<Collider>();
 
@@ -106,6 +118,7 @@ public class PlayerController : MonoBehaviour
         NoodleController.instance.ResetState();
         velocity = 0f;
         SteerInput = 0f;
+        _tmpMilestone = 0;
         SetTilt(0);
     }
     public void Calibrate()
@@ -121,7 +134,7 @@ public class PlayerController : MonoBehaviour
             lContInitRot = Quaternion.identity;
         }
 
-        currLane = laneCount / 2;
+        currLane = 0;
     }
     public void SetCanMove(bool _b)
     {
@@ -149,6 +162,7 @@ public class PlayerController : MonoBehaviour
         EnableAllColl(false);
         rb.constraints = RigidbodyConstraints.FreezeRotation;     // Y and Z are free now
         rb.useGravity = true;
+
         rb.linearVelocity = Vector3.forward * fallForwardSpeed;
 
         Invoke(nameof(EnableCollidersAgain), .5f);
@@ -165,6 +179,7 @@ public class PlayerController : MonoBehaviour
         if (!canMove || rightCont == null || leftCont == null)
         {
             SteerInput = 0f;
+            UpdateDebug();
             return;
         }
 
@@ -175,14 +190,24 @@ public class PlayerController : MonoBehaviour
         int dir = Mathf.Abs(SteerInput) > 0.01f ? (int)Mathf.Sign(SteerInput) : 0;
         if (dir != tiltDir) SetTilt(dir);
 
-            //dbgTxt.text = $"LCont: {currLane}" +
-            //    $"\nInp: {SteerInput}";
+        UpdateDebug();
+    }
+
+    private void UpdateDebug()
+    {
+        if (dbgTxt == null) return;
+
+        dbgTxt.text = $"canMove: {canMove}  L: {leftCont != null}  R: {rightCont != null}" +
+            $"\nInp: {SteerInput:F2}  vx: {rb.linearVelocity.x:F2}" +
+            $"\nGate: {GateIndex}  Pull: {lContNorm.y:F2}" +
+            $"\nkinematic: {rb.isKinematic}  asleep: {rb.IsSleeping()}  wall: {(noodle != null && noodle.IsTouchingWall)}";
     }
     //physics movement = rigidbody as always
     private void FixedUpdate()
     {
         if (!canMove) return;
-        Move(SteerInput);
+        if (rb.IsSleeping()) rb.WakeUp();       //a resting body can fall asleep next to a wall
+        Move(rb, SteerInput);
     }
 
     #region private Func
@@ -191,19 +216,21 @@ public class PlayerController : MonoBehaviour
         if (leftCont == null) return;
 
         // -1 (far left) .. 1 (far right), relative to the calibrated centre
-        float posnorm = Mathf.Clamp((leftCont.localPosition.x - lContInitPos.x) / laneReach, -1f, 1f);
-        
-        Quaternion rel = Quaternion.Inverse(lContInitRot) * leftCont.localRotation;
-        float rollDeg = Mathf.DeltaAngle(0f, rel.eulerAngles.z);
-        float rotNorm = Mathf.Clamp(-rollDeg / maxRollAngle, -1f, 1f);
+        float normX = Mathf.Clamp((leftCont.localPosition.x - lContInitPos.x) / laneReach, -1f, 1f);
+        float normY = Mathf.Clamp((leftCont.localPosition.y - lContInitPos.y) / laneReach, -1f, 1f);
 
-        float norm = Mathf.Abs(posnorm) >= Mathf.Abs(rotNorm) ? posnorm : rotNorm;
-        if (invertLaneAxis) norm = -norm;
+        if (invertLaneAxis) normX = -normX;
+        lContNorm = new Vector2(normX, normY);
 
         // split -1..1 into laneCount equal buckets
-        float t = (norm + 1f) * 0.5f;
-        currLane = Mathf.Clamp(Mathf.FloorToInt(t * laneCount), 0, laneCount - 1);
+        float t = (normX + 1f) * 0.5f;
+        // FIX: at the far right t is exactly 1 -> index = laneCount -> the old wrap sent it back to the FIRST lane
+        int index = Mathf.Clamp(Mathf.FloorToInt(t * laneCount), 0, laneCount - 1);
+
+        // Center around 0 (e.g., 0, 1, 2 -> -1, 0, 1)
+        currLane = index - (laneCount / 2);
     }
+
 
     private float ReadSteer()
     {
@@ -222,14 +249,39 @@ public class PlayerController : MonoBehaviour
         return Mathf.Abs(posSteer) >= Mathf.Abs(rotSteer) ? posSteer : rotSteer;
     }
 
-    private void Move(float _steer)
+    private void Move(Rigidbody _t, float _steer)
     {
         float target = _steer * maxLateralSpeed;
-        velocity = Mathf.Lerp(velocity, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
+        float minX = initPos.x - halfWidth;
+        float maxX = initPos.x + halfWidth;
+        Vector3 p = _t.position;
 
-        Vector3 p = rb.position;
-        p.x = Mathf.Clamp(p.x + velocity * Time.fixedDeltaTime, initPos.x - halfWidth, initPos.x + halfWidth);
-        rb.MovePosition(p);
+        // a KINEMATIC body ignores velocity completely, so it has to be stepped by position instead
+        if (_t.isKinematic)
+        {
+            velocity = Mathf.Lerp(velocity, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
+            p.x = Mathf.Clamp(p.x + velocity * Time.fixedDeltaTime, minX, maxX);
+            _t.MovePosition(p);
+            return;
+        }
+
+        // smooth from the speed the body REALLY has: pushing into a wall can't wind up a hidden speed
+        velocity = Mathf.Lerp(_t.linearVelocity.x, target, 1f - Mathf.Exp(-lateralSmoothing * Time.fixedDeltaTime));
+
+        // at the end of the track: no more push outwards
+        if ((p.x <= minX && velocity < 0f) || (p.x >= maxX && velocity > 0f)) velocity = 0f;
+
+        // let PHYSICS move the ball so a wall blocks it
+        _t.linearVelocity = new Vector3(velocity, 0f, 0f);
+
+        // keep it on its rail: a wall hit can nudge it in Y / Z, or past the ends
+        if (Mathf.Abs(p.y - initPos.y) > 0.001f || Mathf.Abs(p.z - initPos.z) > 0.001f || p.x < minX || p.x > maxX)
+        {
+            p.x = Mathf.Clamp(p.x, minX, maxX);
+            p.y = initPos.y;
+            p.z = initPos.z;
+            _t.position = p;
+        }
     }
 
     private float ApplyThresholds(float _value, Vector2 _thres)

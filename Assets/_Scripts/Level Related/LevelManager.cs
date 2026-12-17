@@ -1,25 +1,37 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
-using Unity.Mathematics;
 using UnityEngine;
 using Random = UnityEngine.Random;  //specifically this random
 
 public class LevelManager : MonoBehaviour
 {
-
     [Header("Pieces")]
     [SerializeField] private LevelPiece[] levelPiece;
     [SerializeField] private float despawnZ = -30f;                             //a piece is recycled once its local z passes this
     [SerializeField] private float levelPieceLength = 8;
-    private float recycleOffset => levelPiece.Length * levelPieceLength;    //how far ahead it jumps (= piece count * piece length)
+    private float recycleOffset => levelPiece.Length * levelPieceLength;        //how far ahead it jumps (= piece count * piece length)
     [SerializeField] private GameObject finalPiece;
     [SerializeField] private float finalStopZ = 0f;
 
+    [Header("Water Gates")]
+    [Tooltip("Chance (0-1) that a piece gets gates each time it is recycled. 1 = every piece")]
+    [Range(0f, 1f)]
+    [SerializeField] private float gatePieceChance = 1f;
+    [Tooltip("A gated piece becomes controllable once its local Z is below this (within the player's reach)")]
+    [SerializeField] private float gateActivateZ = 25f;
+    [Tooltip("...and locks, frozen as it is, once its local Z is below this (just before it reaches the player)")]
+    [SerializeField] private float gateLockZ = 4f;
+    [Tooltip("Left hand pull (0-1, from PlayerController) needed to OPEN the selected gate")]
+    [Range(0f, 1f)]
+    [SerializeField] private float pullOpenAt = 0.7f;
+    [Tooltip("The gate CLOSES again below this. Keep it lower than the open value so it doesn't flicker")]
+    [Range(0f, 1f)]
+    [SerializeField] private float pullCloseAt = 0.4f;
+
     [Header("Speed")]
-    [SerializeField] private float waterinitSpeed;
-    [SerializeField] private float maxSpeedMult;
-    [SerializeField] private float minSpeedMult;
+    [SerializeField] private float waterinitSpeed = 0.0625f;
+    [SerializeField] private float maxSpeedMult = 2f;
+    [SerializeField] private float minSpeedMult = 0.9f;
 
     [Header("Hit Penalty")]
     [Tooltip("0.3 = a hit takes away 30% of the speed")]
@@ -30,27 +42,29 @@ public class LevelManager : MonoBehaviour
 
     [Header("Healing")]
     [Tooltip("assume 100% is 1")]
-    [Range(0,1)]
+    [Range(0, 1)]
     [SerializeField] private float healItemChance = 0.1f;
 
     public bool isplaying = false;
-    public event Action<float> OnDistanceMilestone;         //I dont think this is needed
+    public event Action<float> OnDistanceMilestone;
     public event Action OnFinaleReached;
     public bool FinaleActive { get; private set; }
     private bool finalPlaced;                               //final piece has taken its slot on the belt
-    private Vector3 finaleInitPos;
+    private Vector3 finaleInitLocalPos;
 
     private float baseMult = 1f;
     private float hitFactor = 1f;
     private float CurrentMult => Mathf.Max(baseMult * hitFactor, minSpeedMult);
     private Coroutine hitRoutine;
-    
+
+    private LevelPiece controlledPiece;                     //the gated piece the left hand is operating right now
+    private bool gatePulled;                                //left hand is pulled up (with hysteresis)
+
     private float distanceAccumulated = 0f;
     private const float milestoneStep = 4f;
 
     public static LevelManager instance { get; private set; }
 
-    private int HandLane => PlayerController.instance != null ? PlayerController.instance.currLane : -1;
     public float FinaleLeadTime
     {
         get
@@ -63,18 +77,24 @@ public class LevelManager : MonoBehaviour
             return distance / unitsPerSecond;
         }
     }
+
     private void Awake()
     {
         if (instance == null)
-        instance = this;
+            instance = this;
 
-        finaleInitPos = finalPiece.transform.localPosition;
-        finalPiece.SetActive(false);
+        // Awake, not Start: GameManager.Start may call ResetWaterPos() before this object's Start has run
+        if (finalPiece != null)
+        {
+            finaleInitLocalPos = finalPiece.transform.localPosition;
+            finalPiece.SetActive(false);
+        }
     }
 
-    private void Start()
+    private void Update()
     {
-        //RandomizeAll();
+        if (!isplaying) return;
+        UpdateGateControl();
     }
 
     private void FixedUpdate()
@@ -101,13 +121,26 @@ public class LevelManager : MonoBehaviour
 
         FinaleActive = false;
         finalPlaced = false;
-        if (finalPiece != null) finalPiece.SetActive(false);
+        controlledPiece = null;
+        gatePulled = false;
+
+        if (finalPiece != null)
+        {
+            finalPiece.SetActive(false);
+            finalPiece.transform.localPosition = finaleInitLocalPos;
+        }
 
         foreach (LevelPiece piece in levelPiece)
-            piece.ResetPosition();      //also re-enables pieces that were hidden during the finale
-        finalPiece.transform.localPosition = finaleInitPos;
-        ResetAll();
-        //RandomizeAll();
+        {
+            piece.ResetPosition();      //also re-enables pieces that were hidden during the finale, gates off
+
+            // pieces that start out of the player's reach get gates right away, so the first gate isn't a long wait
+            if (piece.transform.localPosition.z > gateActivateZ)
+            {
+                piece.EnableGates(Random.value < gatePieceChance);
+                piece.EnableHeal(Random.value < healItemChance);
+            }
+        }
     }
 
     public void SpeedUpEffect()
@@ -129,6 +162,57 @@ public class LevelManager : MonoBehaviour
     {
         if (FinaleActive || finalPiece == null) return;
         FinaleActive = true;
+    }
+    #endregion
+
+    #region Gate control
+    /// Left hand: sideways = which gate is selected (PlayerController.GateIndex), pulled up = that gate is open.
+    private void UpdateGateControl()
+    {
+        PlayerController pc = PlayerController.instance;
+        if (pc == null) return;
+
+        // pulled up / released, with hysteresis so it can't flicker at the threshold
+        float pull = pc.lContNorm.y;
+        if (!gatePulled && pull >= pullOpenAt) gatePulled = true;
+        else if (gatePulled && pull < pullCloseAt) gatePulled = false;
+
+        LevelPiece target = FindControlledPiece();
+        if (target != controlledPiece)
+        {
+            // hand over: the old piece keeps its doors as they are, it just loses the highlight
+            if (controlledPiece != null)
+            {
+                controlledPiece.HighlightGateByIndex(-1);
+                controlledPiece.CheckHealObj();
+            }
+            controlledPiece = target;
+        }
+
+        if (controlledPiece != null)
+            controlledPiece.SetGateStates(pc.GateIndex, gatePulled);
+    }
+
+    /// The gated piece closest to the player that is inside [gateLockZ, gateActivateZ].
+    private LevelPiece FindControlledPiece()
+    {
+        LevelPiece best = null;
+        float bestZ = float.MaxValue;
+
+        foreach (LevelPiece piece in levelPiece)
+        {
+            if (!piece.gameObject.activeSelf || !piece.HasGates) continue;
+
+            float z = piece.transform.localPosition.z;
+            if (z > gateActivateZ || z <= gateLockZ) continue;
+
+            if (z < bestZ)
+            {
+                best = piece;
+                bestZ = z;
+            }
+        }
+        return best;
     }
     #endregion
 
@@ -176,7 +260,8 @@ public class LevelManager : MonoBehaviour
             }
 
             t.localPosition += new Vector3(0, 0, recycleOffset);        //back to the end of the line...
-            RandomizePiece(piece);                                      //...with a new variant
+            piece.EnableGates(Random.value < gatePieceChance);          //...with fresh, closed gates (or none)
+            piece.EnableHeal(Random.value < healItemChance);
         }
     }
 
@@ -202,18 +287,4 @@ public class LevelManager : MonoBehaviour
         isplaying = false;
         OnFinaleReached?.Invoke();
     }
-
-    private void ResetAll()
-    {
-        foreach (LevelPiece piece in levelPiece)
-            piece.ResetLevelPieceChild();
-    }
-
-    private void RandomizePiece(LevelPiece _piece)
-    {
-        _piece.RandomizeLevelPieceChild(HandLane, Random.value < healItemChance);
-        //Debug.Log($"trying to spawn obstacle from {gameObject.name}");
-    }
 }
-
-

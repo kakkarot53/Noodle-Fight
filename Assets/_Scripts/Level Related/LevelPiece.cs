@@ -1,20 +1,24 @@
 using System;
 using System.Collections.Generic;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using Random = UnityEngine.Random;  //specifically this random
 
 public class LevelPiece : MonoBehaviour
 {
     public GameObject levelPieceObj;
-    public ObstacleSlot[] obstacleObj;
+    public GameObject gateGameObjectPar;
+    public WaterGate[] gates;
+    public GameObject healGameObj;
     private Vector3 levelPieceInitPos;
-
-    private ObstacleSlot currObstacle;
-    private static readonly List<ObstacleSlot> candidates = new List<ObstacleSlot>();   //reused, no garbage
+    public bool HasGates { get; private set; }
 
     public void Awake()
     {
         levelPieceInitPos = transform.localPosition;   //local, because the pieces are MOVED in local space
+
+        foreach (WaterGate g in gates) g.Init();
+        EnableGates(false);
     }
 
     public void ResetPosition()
@@ -22,54 +26,103 @@ public class LevelPiece : MonoBehaviour
         transform.localPosition = levelPieceInitPos;
         gameObject.SetActive(true);
         levelPieceObj.SetActive(true);
+        EnableGates(false);
+        EnableHeal(false);
     }
 
-    private void HideAll()
+    public void EnableGates(bool enable)
     {
-        if (obstacleObj == null) return;
-        foreach (ObstacleSlot slot in obstacleObj)
+        HasGates = enable;
+        if (gateGameObjectPar != null) gateGameObjectPar.SetActive(enable);
+
+        if (enable) CloseAllGates();        //a (re)gated piece always starts with every door shut
+        HighlightGateByIndex(-1);           //nothing selected until the player is controlling this piece
+    }
+
+    public void EnableHeal(bool enable)
+    {
+        healGameObj.SetActive(enable);
+    }
+
+    public void CheckHealObj()
+    {
+        HealObj[] healItems = healGameObj.GetComponentsInChildren<HealObj>(true);
+
+        foreach (HealObj heal in healItems)
         {
-            if (slot.obsObj != null) slot.obsObj.SetActive(false);
-            if (slot.healObj != null) slot.healObj.SetActiveModel(false);
+            if (heal.IsAvailable && heal.IsOverlappingWall())
+            {
+                heal.SetActiveModel(false);
+            }
         }
     }
 
-    public void ResetLevelPieceChild()
+    public void HighlightGateByIndex(int _i)
     {
-        if (currObstacle == null) return;
-
-        currObstacle.obsObj.SetActive(false);
-        if (currObstacle.healObj != null) currObstacle.healObj.SetActiveModel(false);
-        currObstacle = null;    
+        for (int i = 0; i < gates.Length; i++)
+        {
+            gates[i].EnableHightlight(i == _i);
+        }
     }
 
-    public void RandomizeLevelPieceChild(int _handLane, bool _heal)
+    /// Highlights the selected gate and opens / closes it. Every other gate stays shut (one open gate at a time).
+    public void SetGateStates(int _selected, bool _open)
     {
-        ResetLevelPieceChild();
-
-        if (obstacleObj.Length == 0) return;
-
-        // variants keyed to the hand lane
-        candidates.Clear();
-        foreach (ObstacleSlot slot in obstacleObj)
+        for (int i = 0; i < gates.Length; i++)
         {
-            if (slot.lane == _handLane) candidates.Add(slot);
+            gates[i].EnableHightlight(i == _selected);
+            gates[i].SetOpen(i == _selected && _open);
         }
-        if (candidates.Count == 0)         
-            candidates.AddRange(obstacleObj);
+    }
 
-        currObstacle = candidates[Random.Range(0, candidates.Count)];
-        currObstacle.obsObj.SetActive(true);
-        if (currObstacle.healObj != null) currObstacle.healObj.SetActiveModel(_heal);
+    public void CloseAllGates()
+    {
+        foreach (WaterGate g in gates) g.SetOpen(false, true);
     }
 }
-[Serializable]
-public class ObstacleSlot
+[System.Serializable]
+
+public class WaterGate
 {
-    public GameObject obsObj;
-    public HealObj healObj;
-    [Tooltip("Lane this obstacle sits in. 0 = leftmost, same numbering as PlayerController's laneCount")]
-    public int lane;
+    public GameObject moveableDoor;
+    public GameObject highlight;
+    [Tooltip("How far the door slides up (local Y) when opened. Its collider moves with it")]
+    public float openHeight = 3f;
+    public float moveTime = 0.2f;
+
+    private float closedLocalY;
+    private bool isOpen;
+
+    public void Init()
+    {
+        if (moveableDoor != null) closedLocalY = moveableDoor.transform.localPosition.y;
+    }
+
+    public void EnableHightlight(bool _b)
+    {
+        if (highlight != null && highlight.activeSelf != _b) highlight.SetActive(_b);
+    }
+
+    public void SetOpen(bool _open, bool _instant = false)
+    {
+        if (moveableDoor == null) return;
+        if (isOpen == _open && !_instant) return;
+        isOpen = _open;
+
+        float targetY = closedLocalY + (_open ? openHeight : 0f);
+        LeanTween.cancel(moveableDoor);
+
+        if (_instant)
+        {
+            Vector3 p = moveableDoor.transform.localPosition;
+            p.y = targetY;
+            moveableDoor.transform.localPosition = p;
+        }
+        else
+        {
+            LeanTween.moveLocalY(moveableDoor, targetY, moveTime).setEaseOutQuad();
+        }
+    }
 }
 
 

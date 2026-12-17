@@ -32,7 +32,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private int healBonus = 50;
     private int hits;
     private int heals;
-    private float FinalScore => MathF.Max(0, basePoints + (hits * -hitPenalty) + (heals * healBonus));
+    private float FinalScore => MathF.Max(0, currHealth * basePoints + (hits * -hitPenalty) + (heals * healBonus));
     private bool resultShown;
 
     [Header("Player Health")]
@@ -50,7 +50,6 @@ public class GameManager : MonoBehaviour
 
     [Header("UI Items")]
     [SerializeField] TMP_Text calBoxText;
-    [SerializeField] private Image calibrationProgress;        //Image type = Filled
     [SerializeField] private TMP_Text countdownText;           //shows 3 / 2 / 1 / GO!
     [SerializeField] private GameObject resultPanel;           //whole game over panel, starts hidden
     [SerializeField] private TMP_Text scoreText;               //inside the panel
@@ -87,7 +86,12 @@ public class GameManager : MonoBehaviour
 
         GameStateUpdate(GameState.Lobby);
 
-        controlMap.Prototype.MasterControl.started += ctx => { 
+        controlMap.Prototype.A.started += ctx => {
+            if (!BothControllersInBox())
+                return;
+            GameStateUpdate(GameState.Countdown);
+        };
+        controlMap.Prototype.B.started += ctx => { 
             CheckRestartInput();
         };
     }
@@ -116,11 +120,7 @@ public class GameManager : MonoBehaviour
             case GameState.Playing:
                 UpdateTime();
                 break;
-            //case GameState.GameOver:
-            //    CheckRestartInput();
-            //    break;
         }
-
         UpdateUI();
     }
 
@@ -271,18 +271,12 @@ public class GameManager : MonoBehaviour
         if (calBoxText != null)
         {
             calBoxText.gameObject.SetActive(inLobby);
-            if (inLobby)
-            {
-                calBoxText.text = currCalTime > 0f
-                    ? $"Hold still: {Mathf.CeilToInt(requiredHoldTime - currCalTime)}"
-                    : "Put both controllers in the box";
-            }
-        }
-
-        if (calibrationProgress != null)
-        {
-            calibrationProgress.gameObject.SetActive(inLobby);
-            calibrationProgress.fillAmount = Mathf.Clamp01(currCalTime / requiredHoldTime);
+            //if (inLobby)
+            //{
+            //    calBoxText.text = currCalTime > 0f
+            //        ? $"Hold still: {Mathf.CeilToInt(requiredHoldTime - currCalTime)}"
+            //        : "Put both controllers in the box";
+            //}
         }
 
         if (countdownText != null)
@@ -302,10 +296,7 @@ public class GameManager : MonoBehaviour
 
         if (scoreText != null)
         {
-            scoreText.text = $"Score: {FinalScore}\n" +
-                             $"Base  +{basePoints}\n" +
-                             $"Heals x{heals}  +{heals * healBonus}\n" +
-                             $"Hits x{hits}  -{hits * hitPenalty}";
+            scoreText.text = $"{FinalScore}";
         }
         if (resultPanel != null) resultPanel.SetActive(true);
     }
@@ -316,17 +307,8 @@ public class GameManager : MonoBehaviour
     {
         if (isCalibrated)
             return;
-        bool ready = skipCalibration || BothControllersInBox();
 
-        if (!ready)
-        {
-            currCalTime = 0.0f;                     // reset if either controller leaves the box
-            return;
-        }
-
-        currCalTime += Time.deltaTime;
-        if (currCalTime >= requiredHoldTime)
-            GameStateUpdate(GameState.Countdown);
+        calBoxText.text = BothControllersInBox() ? "Press A to start" : "Place your ball here";
     }
 
     private bool BothControllersInBox()
