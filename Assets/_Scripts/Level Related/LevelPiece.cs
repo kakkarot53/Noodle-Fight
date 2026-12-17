@@ -42,7 +42,12 @@ public class LevelPiece : MonoBehaviour
 
     public void EnableHeal(bool enable)
     {
-        healGameObj.SetActive(enable);
+        HealObj[] healItems = healGameObj.GetComponentsInChildren<HealObj>(true);
+
+        foreach (HealObj heal in healItems)
+        {
+            heal.SetActiveModel(enable);
+        }
     }
 
     public void CheckHealObj()
@@ -51,7 +56,7 @@ public class LevelPiece : MonoBehaviour
 
         foreach (HealObj heal in healItems)
         {
-            if (heal.IsAvailable)
+            if (heal.IsOverlappingWall())
             {
                 heal.SetActiveModel(false);
             }

@@ -261,7 +261,7 @@ public class LevelManager : MonoBehaviour
 
             t.localPosition += new Vector3(0, 0, recycleOffset);        //back to the end of the line...
             piece.EnableGates(Random.value < gatePieceChance);          //...with fresh, closed gates (or none)
-            piece.EnableHeal(Random.value < healItemChance);
+            piece.EnableHeal(Random.value <= healItemChance);
         }
     }
 

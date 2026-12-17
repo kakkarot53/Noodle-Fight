@@ -56,7 +56,9 @@ public class GameManager : MonoBehaviour
 
     [Header("UI Items")]
     [SerializeField] TMP_Text calBoxText;
-    [SerializeField] private TMP_Text countdownText;           //shows 3 / 2 / 1 / GO!
+    [SerializeField] private TMP_Text countdownStateText;           //shows 3 / 2 / 1 / GO!
+    [SerializeField] private GameObject countdownGamePar;           //shows 3 / 2 / 1 / GO!
+    [SerializeField] private TMP_Text countdownGameText;           //shows 3 / 2 / 1 / GO!
     [SerializeField] private GameObject resultPanel;           //whole game over panel, starts hidden
     [SerializeField] private TMP_Text scoreText;               //inside the panel
     [SerializeField] private Button restartButton;             //inside the panel      
@@ -148,7 +150,7 @@ public class GameManager : MonoBehaviour
         if (goTimer > 0f) goTimer -= Time.deltaTime;
 
         currTime -= Time.deltaTime;
-        countdownText.text = $"{MathF.Ceiling(currTime)}";
+        countdownGameText.text = $"{MathF.Ceiling(currTime)}";
         // queue the final piece early enough that it arrives about when the timer ends
         if (queueFinaleEarly && !finaleQueued && currTime <= levelManager.FinaleLeadTime)
         {
@@ -160,7 +162,7 @@ public class GameManager : MonoBehaviour
         {
             currTime = 0f;
             GameStateUpdate(GameState.GameOver);    // the ONLY thing that ends a round
-            countdownText.text = "";
+            countdownGameText.text = "";
         }
     }
     #endregion
@@ -234,7 +236,10 @@ public class GameManager : MonoBehaviour
                 resultShown = false;
                 if (resultPanel != null) resultPanel.SetActive(false);
                 //if (boundbox != null) boundbox.SetActive(true);
+
                 lastCountdownSec = -1; // reset so "3" always plays
+                countdownGamePar.gameObject.SetActive(false);
+                countdownStateText.text = "";
                 break;
 
             case GameState.Countdown:
@@ -251,11 +256,16 @@ public class GameManager : MonoBehaviour
                 playerController.SetCanMove(true, false);
                 levelManager.isplaying = true;
                 if (noodleController != null) noodleController.SpeedUpMechanic(true);
+
+                countdownGamePar.gameObject.SetActive(true);
+                countdownGameText.text = Mathf.CeilToInt(currTime).ToString();
                 break;
 
             case GameState.GameOver:
                 playerController.SetCanMove(false, true);
                 if (noodleController != null) noodleController.SpeedUpMechanic(false);
+
+                countdownGamePar.gameObject.SetActive(false);
 
                 levelManager.QueueFinale();                     //no-op if it was already queued early
 
@@ -297,17 +307,15 @@ public class GameManager : MonoBehaviour
             //}
         }
 
-        if (countdownText != null)
+        if (countdownGameText != null && countdownStateText!=null)
         {
             bool counting = CurrentState == GameState.Countdown;
             bool playing = CurrentState == GameState.Playing;
 
-            countdownText.gameObject.SetActive(counting || playing);
-
             if (counting)
             {
                 int sec = Mathf.CeilToInt(countdownTimer);
-                countdownText.text = sec.ToString();
+                countdownStateText.text = sec.ToString();
 
                 if (sec != lastCountdownSec && sec > 0)
                 {
@@ -317,7 +325,7 @@ public class GameManager : MonoBehaviour
             }
             else if (playing)
             {
-                countdownText.text = goTimer > 0f ? "GO!" : Mathf.CeilToInt(currTime).ToString();
+                countdownStateText.text = goTimer > 0f ? "GO!" : "";
             }
         }
     }
